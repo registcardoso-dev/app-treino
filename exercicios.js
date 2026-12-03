@@ -892,6 +892,17 @@ window.BIBLIOTECA = [
 ]
 },
 {
+"id": "panturrilha-calf-extension",
+"nome": "Panturrilha sentado com pernas estendidas (máquina)",
+"grupo": "Panturrilha",
+"equip": "maquina",
+"tipo": "carga",
+"img": [
+"img/Calf_Press_0.jpg",
+"img/Calf_Press_1.jpg"
+]
+},
+{
 "id": "abdominal-maquina",
 "nome": "Abdominal (máquina)",
 "grupo": "Abdômen",
