@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Treino 365</title>
+<meta name="theme-color" content="#0d1017">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Treino 365">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header id="topo"></header>
+<main id="tela"></main>
+<nav id="abas">
+  <a href="#/hoje" data-aba="hoje"><span class="ic">●</span>Hoje</a>
+  <a href="#/calendario" data-aba="calendario"><span class="ic">▦</span>Calendário</a>
+  <a href="#/ficha" data-aba="ficha"><span class="ic">☰</span>Ficha</a>
+  <a href="#/evolucao" data-aba="evolucao"><span class="ic">↗</span>Evolução</a>
+  <a href="#/mais" data-aba="mais"><span class="ic">⋯</span>Mais</a>
+</nav>
+<div id="folha" hidden></div>
+<div id="aviso" hidden></div>
+<script src="exercicios.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
