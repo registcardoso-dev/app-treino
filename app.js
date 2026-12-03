@@ -430,9 +430,13 @@ TELAS.perfil = () => {
   <p class="sub">A faixa de repetições do objetivo vale para todos os exercícios que não têm faixa personalizada na ficha.</p>
   ${Object.entries(OBJETIVOS).map(([k, v]) => `<div class="tres" style="align-items:end"><div style="padding-bottom:12px"><b>${v}</b></div><label class="campo"><span>Mín.</span><input type="number" inputmode="numeric" data-f="${k}" data-m="min" value="${E.faixas[k].min}"></label><label class="campo"><span>Máx.</span><input type="number" inputmode="numeric" data-f="${k}" data-m="max" value="${E.faixas[k].max}"></label></div>`).join('')}</div>
   <h2>Quanto a carga sobe</h2><div class="card"><p class="sub">Usado na sugestão de “subir carga”.</p>${['maquina', 'halter', 'barra', 'cabo', 'corpo'].map(k => `<label class="campo"><span>${EQUIP[k]} (kg)</span><input type="number" inputmode="decimal" step="0.5" data-inc="${k}" value="${E.incrementos[k]}"></label>`).join('')}</div>`;
-  $('#tela').querySelectorAll('[data-p]').forEach(el => el.onchange = () => { const k = el.dataset.p; E.perfil[k] = ['altura', 'peso'].includes(k) ? num(el.value) : el.value; salvar(); aviso('Salvo'); if (k === 'nascimento') render(); });
-  $('#tela').querySelectorAll('[data-f]').forEach(el => el.onchange = () => { E.faixas[el.dataset.f][el.dataset.m] = num(el.value) || E.faixas[el.dataset.f][el.dataset.m]; salvar(); aviso('Salvo'); });
-  $('#tela').querySelectorAll('[data-inc]').forEach(el => el.onchange = () => { E.incrementos[el.dataset.inc] = num(el.value) ?? E.incrementos[el.dataset.inc]; salvar(); aviso('Salvo'); });
+  // salva a cada tecla (input) — no iPhone o "change" só dispara ao sair do campo, e fechar o app antes disso perdia o dado
+  const gp = el => { const k = el.dataset.p; E.perfil[k] = ['altura', 'peso'].includes(k) ? num(el.value) : el.value; salvar(); };
+  const gf = el => { const v = num(el.value); if (v) { E.faixas[el.dataset.f][el.dataset.m] = v; salvar(); } };
+  const gi = el => { const v = num(el.value); if (v != null) { E.incrementos[el.dataset.inc] = v; salvar(); } };
+  $('#tela').querySelectorAll('[data-p]').forEach(el => { el.oninput = () => gp(el); el.onchange = () => { gp(el); aviso('Salvo'); if (el.dataset.p === 'nascimento') render(); }; });
+  $('#tela').querySelectorAll('[data-f]').forEach(el => { el.oninput = () => gf(el); el.onchange = () => { gf(el); aviso('Salvo'); }; });
+  $('#tela').querySelectorAll('[data-inc]').forEach(el => { el.oninput = () => gi(el); el.onchange = () => { gi(el); aviso('Salvo'); }; });
 };
 let bibGrupo = 'Todos';
 TELAS.biblioteca = () => {
@@ -525,4 +529,13 @@ document.addEventListener('click', e => {
 // ---------- início ----------
 if (!E.inicio) { E.inicio = hojeIso(); salvar(); } // dias antes do 1º uso não contam como falta
 render();
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+// salva também quando o app vai para segundo plano ou é fechado
+const salvarCampoAtivo = () => { const a = document.activeElement; if (a && a.matches && a.matches('input,select,textarea')) a.dispatchEvent(new Event('input', { bubbles: true })); salvar(); };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') salvarCampoAtivo(); });
+window.addEventListener('pagehide', salvarCampoAtivo);
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  const tinha = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});
+  // quando sai versão nova do app, recarrega uma vez para usá-la
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (tinha && !window.__recarregou) { window.__recarregou = true; location.reload(); } });
+}
