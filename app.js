@@ -21,7 +21,7 @@ const somaDias = (s, n) => { const d = deIso(s); d.setDate(d.getDate() + n); ret
 function it(exId, series, reps, extra = {}) { return { uid: uid(), exId, series, reps: String(reps), faixa: null, carga: null, aquec: '', obs: '', ...extra }; }
 function fichaInicial() {
   return [
-    { id: 'A', titulo: 'Peito, costas, ombro e braços', dias: [1], itens: [
+    { id: 'A', titulo: 'Peito, costas, ombro e braços', itens: [
       it('supino-reto-maquina', 4, 8, { carga: 45, aquec: '2 séries de aquecimento com 20 kg' }),
       it('supino-inclinado-halter', 3, 10, { carga: 22, obs: 'Halteres ou máquina' }),
       it('puxada-alta-aberta', 3, '8–10', { faixa: { min: 8, max: 10 }, carga: 60, obs: 'Cargas usadas: 60, 60 e 70 kg' }),
@@ -30,7 +30,7 @@ function fichaInicial() {
       it('paralelas', 3, 10, { obs: 'Com carga se possível' }),
       it('rosca-direta-halter', 3, 10, { carga: 14, obs: 'Cargas usadas: 14 e 16 kg' }),
     ]},
-    { id: 'B', titulo: 'Pernas, panturrilha e core', dias: [2], itens: [
+    { id: 'B', titulo: 'Pernas, panturrilha e core', itens: [
       it('agachamento-livre', 4, 10),
       it('cadeira-extensora', 3, '12–15', { faixa: { min: 12, max: 15 }, obs: 'Última série em drop set' }),
       it('mesa-flexora', 3, 10),
@@ -39,7 +39,7 @@ function fichaInicial() {
       it('abdominal-maquina', 3, '12–15', { faixa: { min: 12, max: 15 }, carga: 25 }),
       it('hiperextensao-lombar', 3, 10, { carga: 10 }),
     ]},
-    { id: 'C', titulo: 'Costas, ombro lateral e bíceps', dias: [3], itens: [
+    { id: 'C', titulo: 'Costas, ombro lateral e bíceps', itens: [
       it('barra-fixa', 4, '8 / 6', { faixa: { min: 6, max: 8 }, obs: '2 séries de 8 + 2 séries de 6' }),
       it('remada-baixa-triangulo', 3, 10),
       it('puxada-neutra', 3, 10),
@@ -47,7 +47,7 @@ function fichaInicial() {
       it('rosca-alternada', 3, 10, { carga: 14, obs: 'Cargas usadas: 14 e 16 kg' }),
       it('rosca-martelo', 3, 12, { carga: 14 }),
     ]},
-    { id: 'D', titulo: 'Peito, ombro anterior e tríceps', dias: [4], itens: [
+    { id: 'D', titulo: 'Peito, ombro anterior e tríceps', itens: [
       it('supino-inclinado-halter', 4, 8, { carga: 22 }),
       it('peck-deck', 3, 10),
       it('supino-declinado-maquina', 3, 10, { carga: 60 }),
@@ -55,7 +55,7 @@ function fichaInicial() {
       it('triceps-testa-polia', 3, 10),
       it('triceps-corda', 3, 12),
     ]},
-    { id: 'E', titulo: 'Pernas 2, panturrilha e core', dias: [5], itens: [
+    { id: 'E', titulo: 'Pernas 2, panturrilha e core', itens: [
       it('leg-press-45', 4, 12),
       it('cadeira-extensora', 3, 10, { obs: 'Drop set' }),
       it('mesa-flexora', 3, 12),
@@ -63,7 +63,7 @@ function fichaInicial() {
       it('panturrilha-em-pe', 3, 15, { faixa: { min: 12, max: 15 } }),
       it('abdominal-maquina', 3, 15, { faixa: { min: 12, max: 15 }, carga: 20 }),
     ]},
-    { id: 'F', titulo: 'Ombros, trapézio, abdômen e HIIT', dias: [6], itens: [
+    { id: 'F', titulo: 'Ombros, trapézio, abdômen e HIIT', itens: [
       it('elevacao-lateral-cabo', 3, 12, { obs: 'Unilateral' }),
       it('elevacao-lateral-halter', 3, 12, { obs: 'Drop set na última série' }),
       it('face-pull', 3, 10, { obs: 'Corda no crossover' }),
@@ -87,6 +87,7 @@ function estadoNovo() {
     incrementos: { maquina: 5, halter: 2, barra: 5, cabo: 5, corpo: 2.5 },
     exCustom: [],
     treinos: fichaInicial(),
+    semana: { 0: null, 1: 'A', 2: 'B', 3: 'C', 4: 'D', 5: 'E', 6: 'F' },
     dias: {},
   };
 }
@@ -98,8 +99,18 @@ if (navigator.storage && navigator.storage.persist) navigator.storage.persist().
 const todosEx = () => [...window.BIBLIOTECA, ...E.exCustom];
 const exPorId = id => todosEx().find(x => x.id === id) || { id, nome: id, grupo: '?', equip: 'maquina', tipo: 'carga', img: [] };
 const treino = id => E.treinos.find(t => t.id === id);
-const planejadoPara = s => { const w = deIso(s).getDay(); return E.treinos.find(t => t.dias.includes(w)) || null; };
+// semana: dia da semana (0=domingo) → id do treino ou null (descanso). Um treino pode se repetir na semana.
+function migrar() {
+  if (!E.semana) { E.semana = {}; for (let w = 0; w < 7; w++) { const t = E.treinos.find(t => (t.dias || []).includes(w)); E.semana[w] = t ? t.id : null; } }
+  E.treinos.forEach(t => delete t.dias);
+}
+migrar();
+const planejadoPara = s => { const id = E.semana[deIso(s).getDay()]; return (id && treino(id)) || null; };
+const diasDoTreino = id => [0, 1, 2, 3, 4, 5, 6].filter(w => E.semana[w] === id);
 const dia = s => E.dias[s];
+// exercícios do treino de um dia: a cópia do dia (se foi alterada) ou os da ficha
+function itensDia(s) { const r = dia(s); if (!r) return []; if (r.itens) return r.itens; const t = r.treinoId && treino(r.treinoId); return t ? t.itens : []; }
+function itensDiaEditaveis(s) { const r = diaGarantido(s); if (!r.itens) r.itens = itensDia(s).map(i => ({ ...i, faixa: i.faixa ? { ...i.faixa } : null })); return r.itens; }
 function diaGarantido(s) {
   if (!E.dias[s]) { const p = planejadoPara(s); E.dias[s] = { status: null, treinoId: null, planejadoId: p ? p.id : null, ex: {} }; }
   return E.dias[s];
@@ -229,19 +240,18 @@ TELAS.hoje = (data) => {
   }
   if (t || (reg && reg.treinoId === '_livre')) {
     const inv = reg.planejadoId && reg.treinoId !== reg.planejadoId;
-    const itens = t ? t.itens : [];
-    const extras = Object.keys(reg.ex || {}).filter(id => !itens.some(i => i.exId === id));
+    const itens = itensDia(d);
+    const extras = Object.keys(reg.ex || {}).filter(id => !itens.some(i => i.exId === id) && registroTemDados(reg.ex[id]));
     const feitos = itens.filter(i => reg.ex[i.exId] && registroTemDados(reg.ex[i.exId])).length + extras.length;
-    h += `<div class="card"><div class="linha"><div class="letra">${t ? esc(t.id) : '+'}</div><div class="cresce"><h3>${t ? 'Treino ' + esc(t.id) : 'Treino avulso'}</h3><div class="sub">${t ? esc(t.titulo) : 'Exercícios livres'}</div></div>${st === 'treinou' ? `<span class="status ${inv ? 'inv' : 'ok'}">${inv ? 'Invertido' : 'Feito'}</span>` : ''}</div>`;
-    if (inv) h += `<p class="sub peq" style="margin:8px 0 0">Planejado era o treino ${esc(reg.planejadoId)}. Fica registrado como inversão.</p>`;
-    h += `<div class="sub peq" style="margin-top:8px">${feitos} de ${itens.length + extras.length} exercícios registrados</div></div>`;
+    h += `<div class="sub peq" style="margin-top:8px">${feitos} de ${itens.length + extras.length} exercícios registrados</div>${reg.itens && t ? `<div class="sub peq" style="margin-top:6px">Treino de hoje alterado (a ficha não muda) · <a href="#" data-a="dia-restaurar" style="color:var(--acento)">voltar ao original</a></div>` : ''}</div>`;
     h += `<div class="card">`;
     itens.forEach(i => {
       const ex = exPorId(i.exId); const r = reg.ex[i.exId]; const ok = r && registroTemDados(r); const s = sugestao(i.exId, i, d);
-      h += `<div class="ex" data-a="logar" data-ex="${esc(i.exId)}" data-item="${esc(i.uid)}">${img(ex)}<div class="cresce"><div>${esc(ex.nome)}</div><div class="sub peq">${esc(prescricao(i, ex))}</div>${ok ? `<div class="sug feito">✓ ${esc(resumoSessao(r, ex.tipo))}</div>` : `<div class="sug ${s.cls}">${esc(s.txt)}</div>`}</div></div>`;
+      h += `<div class="sw"><div class="sw-acoes"><button data-a="dia-trocar" data-item="${esc(i.uid)}">Trocar</button><button class="rm" data-a="dia-rm" data-item="${esc(i.uid)}">Excluir</button></div><div class="ex sw-frente" data-a="logar" data-ex="${esc(i.exId)}" data-item="${esc(i.uid)}">${img(ex)}<div class="cresce"><div>${esc(ex.nome)}</div><div class="sub peq">${esc(prescricao(i, ex))}</div>${ok ? `<div class="sug feito">✓ ${esc(resumoSessao(r, ex.tipo))}</div>` : `<div class="sug ${s.cls}">${esc(s.txt)}</div>`}</div></div></div>`;
     });
     extras.forEach(id => { const ex = exPorId(id); const r = reg.ex[id]; h += `<div class="ex" data-a="logar" data-ex="${esc(id)}">${img(ex)}<div class="cresce"><div>${esc(ex.nome)}</div><div class="sug feito">✓ ${esc(resumoSessao(r, ex.tipo))}</div></div></div>`; });
-    if (!itens.length && !extras.length) h += `<div class="vazio-msg">Adicione os exercícios que fez.</div>`;
+    if (!itens.length && !extras.length) h += `<div class="vazio-msg">Adicione os exercícios que vai fazer.</div>`;
+    else h += `<div class="sub peq" style="text-align:center;margin-top:8px">Arraste um exercício para a esquerda para trocar ou excluir só hoje</div>`;
     h += `<button class="btn bloco" style="margin-top:10px" data-a="add-ex-dia">+ Adicionar exercício</button></div>`;
     h += `<div class="grade-btn">${st === 'treinou' ? `<button class="btn" data-a="desfazer-status">Reabrir</button>` : `<button class="btn pri" data-a="concluir">Concluir treino</button>`}<button class="btn" data-a="trocar-treino">Trocar treino</button></div>`;
   }
@@ -263,8 +273,8 @@ function marcarTreinou(d) { const r = diaGarantido(d); if (r.status !== 'treinou
 
 // ---------- folha: registrar exercício ----------
 function folhaLogar(d, exId, itemUid) {
-  const ex = exPorId(exId); const reg = diaGarantido(d); const t = reg.treinoId && treino(reg.treinoId);
-  const item = (t && t.itens.find(i => i.uid === itemUid)) || (t && t.itens.find(i => i.exId === exId)) || null;
+  const ex = exPorId(exId); const reg = diaGarantido(d); const its = itensDia(d);
+  const item = its.find(i => i.uid === itemUid) || its.find(i => i.exId === exId) || null;
   const s = sugestao(exId, item, d); const h = historico(exId).filter(x => x.data < d); const ult = h[h.length - 1];
   const r = reg.ex[exId];
   let html = ex.img && ex.img.length ? `<div class="anim"><img src="${esc(ex.img[0])}" alt="">${ex.img[1] ? `<img class="b" src="${esc(ex.img[1])}" alt="">` : ''}</div>` : '';
@@ -283,6 +293,7 @@ function folhaLogar(d, exId, itemUid) {
     html += `<div id="sets">${sets.map((x, i) => linhaSerie(i, x, ex.tipo)).join('')}</div><button class="btn mini" data-a="add-serie" data-tipo="${ex.tipo}">+ Série</button>`;
   }
   html += `<div class="grade-btn" style="margin-top:16px"><button class="btn" data-a="fechar">Cancelar</button><button class="btn pri" data-a="salvar-ex" data-ex="${esc(exId)}" data-d="${d}">Salvar</button></div>`;
+  if (item) html += `<div class="grade-btn"><button class="btn" data-a="dia-trocar" data-item="${esc(item.uid)}">Trocar só hoje</button><button class="btn" data-a="dia-rm" data-item="${esc(item.uid)}">Tirar do treino de hoje</button></div>`;
   if (r) html += `<button class="btn perigo bloco" data-a="apagar-ex" data-ex="${esc(exId)}" data-d="${d}">Apagar registro deste exercício</button>`;
   abrirFolha(html);
   if (ex.tipo === 'cardio') { const up = () => { const c = calcCardio(exId, $('#c-min').value, $('#c-km').value); $('#c-calc').innerHTML = `Velocidade média: <b>${c.vel ? fmt(c.vel) + ' km/h' : '–'}</b><br>Calorias (aprox.): <b>${c.kcal ? fmt(c.kcal, 0) + ' kcal' : 'preencha peso, altura e nascimento no Perfil'}</b>`; }; $('#c-min').oninput = $('#c-km').oninput = up; up(); }
@@ -341,14 +352,22 @@ TELAS.calendario = (anoP) => {
 TELAS.ficha = (id) => {
   if (id) return telaTreino(id);
   topo('Ficha', `Objetivo: ${OBJETIVOS[E.perfil.objetivo]}`);
-  let h = E.treinos.map(t => `<a class="card linha toque" href="#/ficha/${esc(t.id)}" style="display:flex"><div class="letra">${esc(t.id)}</div><div class="cresce"><h3>${esc(t.titulo)}</h3><div class="sub">${t.itens.length} exercícios · ${t.dias.length ? t.dias.map(x => DIAS_NOME[x]).join(', ') : 'sem dia fixo'}</div></div><span class="sub">›</span></a>`).join('');
+  const ordem = [1, 2, 3, 4, 5, 6, 0];
+  let h = `<div class="card"><h3>Semana</h3><p class="sub peq" style="margin:4px 0 6px">Escolha o treino de cada dia. Um treino pode se repetir.</p>${ordem.map(w => `<div class="linha" style="margin:6px 0"><span style="width:76px;text-transform:capitalize">${DIAS_NOME[w]}</span><select class="cresce" data-semana="${w}"><option value="">Descanso</option>${E.treinos.map(t => `<option value="${esc(t.id)}" ${E.semana[w] === t.id ? 'selected' : ''}>${esc(t.id)} · ${esc(t.titulo)}</option>`).join('')}</select></div>`).join('')}</div>`;
+  h += `<h2>Treinos</h2>` + E.treinos.map(t => { const ds = diasDoTreino(t.id); return `<a class="card linha toque" href="#/ficha/${esc(t.id)}" style="display:flex"><div class="letra">${esc(t.id)}</div><div class="cresce"><h3>${esc(t.titulo)}</h3><div class="sub">${t.itens.length} exercícios · ${ds.length ? ds.map(x => DIAS_NOME[x]).join(', ') : 'sem dia fixo'}</div></div><span class="sub">›</span></a>`; }).join('');
   h += `<button class="btn bloco" data-a="novo-treino" style="margin-top:10px">+ Novo treino</button>`;
   $('#tela').innerHTML = h;
+  $('#tela').querySelectorAll('[data-semana]').forEach(el => el.onchange = () => {
+    E.semana[el.dataset.semana] = el.value || null;
+    // dias de hoje em diante passam a seguir a semana nova (o passado fica como foi)
+    const hj = hojeIso(); Object.keys(E.dias).filter(k => k >= hj).forEach(k => { const p = planejadoPara(k); E.dias[k].planejadoId = p ? p.id : null; });
+    salvar(); aviso('Semana salva'); TELAS.ficha();
+  });
 };
 function telaTreino(id) {
   const t = treino(id); if (!t) { location.hash = '#/ficha'; return; }
   topo(`Treino ${esc(t.id)}`, esc(t.titulo), `<a class="btn icone" href="#/ficha">✕</a>`);
-  let h = `<div class="card"><label class="campo"><span>Nome / grupos</span><input type="text" id="t-titulo" value="${esc(t.titulo)}"></label><div class="sub">Dias da semana</div><div class="chips">${DIAS_CURTO.map((x, i) => `<button class="chip ${t.dias.includes(i) ? 'on' : ''}" data-a="t-dia" data-t="${esc(t.id)}" data-w="${i}" title="${DIAS_NOME[i]}">${x}</button>`).join('')}</div></div>`;
+  let h = `<div class="card"><label class="campo"><span>Nome / grupos</span><input type="text" id="t-titulo" value="${esc(t.titulo)}"></label><div class="sub">Dias: ${diasDoTreino(t.id).map(x => DIAS_NOME[x]).join(', ') || 'nenhum'} · <a href="#/ficha" style="color:var(--acento)">mudar na Semana</a></div></div>`;
   h += `<div class="card">${t.itens.map((i, k) => { const ex = exPorId(i.exId); return `<div class="ex"><div class="ordem"><button class="btn" data-a="mover" data-t="${esc(t.id)}" data-k="${k}" data-dir="-1">▲</button><button class="btn" data-a="mover" data-t="${esc(t.id)}" data-k="${k}" data-dir="1">▼</button></div>${img(ex)}<div class="cresce" data-a="editar-item" data-t="${esc(t.id)}" data-item="${esc(i.uid)}"><div>${esc(ex.nome)}</div><div class="sub peq">${esc(prescricao(i, ex))}${i.faixa ? ` · faixa ${i.faixa.min}–${i.faixa.max}` : ''}</div>${i.obs ? `<div class="sub peq">${esc(i.obs)}</div>` : ''}</div></div>`; }).join('') || '<div class="vazio-msg">Sem exercícios</div>'}<button class="btn bloco" style="margin-top:10px" data-a="add-ex-treino" data-t="${esc(t.id)}">+ Adicionar exercício</button></div>`;
   h += `<button class="btn perigo bloco" data-a="apagar-treino" data-t="${esc(t.id)}" style="margin-top:20px">Apagar treino ${esc(t.id)}</button>`;
   $('#tela').innerHTML = h;
@@ -416,7 +435,7 @@ TELAS.mais = () => {
   <a class="card linha toque" href="#/biblioteca" style="display:flex"><div class="cresce"><h3>Biblioteca de exercícios</h3><div class="sub">${todosEx().length} exercícios com imagens · criar novos</div></div><span class="sub">›</span></a>
   <div class="card"><h3>Backup</h3><p class="sub">Seus treinos ficam só neste celular. Exporte um backup de vez em quando (salve no Arquivos, iCloud ou envie por e-mail) para não perder nada se trocar de aparelho.</p><div class="grade-btn"><button class="btn pri" data-a="exportar">Exportar backup</button><button class="btn" data-a="importar">Importar backup</button></div><input type="file" id="arq-import" accept="application/json,.json" hidden></div>
   <div class="card"><h3>Instalar no iPhone</h3><p class="sub">Abra este endereço no Safari, toque em Compartilhar (quadrado com seta) e depois em “Adicionar à Tela de Início”. O app passa a abrir em tela cheia e funciona sem internet.</p></div>
-  <div class="card"><h3>Sobre</h3><p class="sub">Treino 365 · versão 1.0<br>Imagens dos exercícios: Free Exercise DB (domínio público).<br>Calorias são estimativas aproximadas.</p><button class="btn bloco" data-a="ficha-vazia" style="margin-bottom:8px">Começar com ficha em branco</button><button class="btn perigo bloco" data-a="zerar">Apagar todos os dados</button></div>`;
+  <div class="card"><h3>Sobre</h3><p class="sub">Treino 365 · versão 1.1<br>Imagens dos exercícios: Free Exercise DB (domínio público).<br>Calorias são estimativas aproximadas.</p><button class="btn bloco" data-a="ficha-vazia" style="margin-bottom:8px">Começar com ficha em branco</button><button class="btn perigo bloco" data-a="zerar">Apagar todos os dados</button></div>`;
   $('#arq-import').onchange = importar;
 };
 TELAS.perfil = () => {
@@ -468,17 +487,41 @@ async function exportar() {
 }
 function importar(e) {
   const f = e.target.files[0]; if (!f) return;
-  f.text().then(t => { const o = JSON.parse(t); if (!o.treinos || !o.dias) throw new Error('arquivo inválido'); if (!confirm('Substituir os dados deste celular pelo backup?')) return; E = o; salvar(); aviso('Backup restaurado'); location.hash = '#/hoje'; render(); }).catch(err => alert('Não consegui ler o backup: ' + err.message));
+  f.text().then(t => { const o = JSON.parse(t); if (!o.treinos || !o.dias) throw new Error('arquivo inválido'); if (!confirm('Substituir os dados deste celular pelo backup?')) return; E = o; migrar(); salvar(); aviso('Backup restaurado'); location.hash = '#/hoje'; render(); }).catch(err => alert('Não consegui ler o backup: ' + err.message));
 }
+
+
+// ---------- arrastar para o lado (trocar/excluir só hoje) ----------
+const ABRE = 168; let sw = null, ultimoSwipe = 0;
+function fecharSwipes(exceto) { document.querySelectorAll('.sw-frente').forEach(f => { if (f !== exceto) { f.style.transform = ''; f.classList.remove('aberto'); } }); }
+document.addEventListener('touchstart', e => {
+  const f = e.target.closest('.sw-frente'); if (!f) { if (!e.target.closest('.sw-acoes')) fecharSwipes(); return; }
+  const t = e.touches[0]; sw = { f, x: t.clientX, y: t.clientY, base: f.classList.contains('aberto') ? -ABRE : 0, dx: 0, dir: null };
+  f.style.transition = 'none';
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (!sw) return; const t = e.touches[0]; const dx = t.clientX - sw.x, dy = t.clientY - sw.y;
+  if (!sw.dir) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; sw.dir = Math.abs(dx) > Math.abs(dy) ? 'h' : 'v'; if (sw.dir === 'h') fecharSwipes(sw.f); }
+  if (sw.dir !== 'h') return;
+  e.preventDefault(); sw.dx = dx; sw.f.style.transform = `translateX(${Math.max(-ABRE - 30, Math.min(0, sw.base + dx))}px)`;
+}, { passive: false });
+document.addEventListener('touchend', () => {
+  if (!sw) return; const { f, base, dx, dir } = sw; sw = null; f.style.transition = '';
+  if (dir !== 'h') return;
+  ultimoSwipe = Date.now(); const abrir = base + dx < -ABRE / 2.5;
+  f.classList.toggle('aberto', abrir); f.style.transform = abrir ? `translateX(${-ABRE}px)` : '';
+});
 
 // ---------- ações (delegação de cliques) ----------
 document.addEventListener('click', e => {
+  if (Date.now() - ultimoSwipe < 350) return;
+  const aberta = e.target.closest('.sw-frente.aberto'); if (aberta) { fecharSwipes(); return; }
   const el = e.target.closest('[data-a]'); if (!el) return;
   const a = el.dataset.a; const d = $('#tela').dataset.data || hojeIso();
   const acoes = {
     'fechar': () => fecharFolha(),
     'escolher': () => { const r = diaGarantido(d); r.treinoId = el.dataset.t; r.status = r.status === 'naotreinou' ? null : r.status; salvar(); render(); },
-    'trocar-treino': () => { const r = diaGarantido(d); r.treinoId = null; if (r.status === 'treinou' && !Object.keys(r.ex).length) r.status = null; salvar(); render(); },
+    'trocar-treino': () => { const r = diaGarantido(d); r.treinoId = null; r.itens = null; if (r.status === 'treinou' && !Object.keys(r.ex).length) r.status = null; salvar(); render(); },
     'checkin-simples': () => { const r = diaGarantido(d); r.status = 'treinou'; r.treinoId = r.treinoId || r.planejadoId || null; salvar(); aviso('Check-in feito 💪'); render(); },
     'nao-treinei': () => { const r = diaGarantido(d); r.status = 'naotreinou'; r.treinoId = null; salvar(); render(); },
     'desfazer-status': () => { const r = diaGarantido(d); r.status = null; salvar(); render(); },
@@ -494,10 +537,12 @@ document.addEventListener('click', e => {
       salvar(); fecharFolha(); aviso('Registrado'); render();
     },
     'apagar-ex': () => { const r = diaGarantido(el.dataset.d); delete r.ex[el.dataset.ex]; salvar(); fecharFolha(); render(); },
-    'add-ex-dia': () => abrirSeletor(id => { fecharFolha(); folhaLogar(d, id); }),
+    'add-ex-dia': () => abrirSeletor(id => { const ex = exPorId(id); itensDiaEditaveis(d).push(it(id, ex.tipo === 'cardio' ? 1 : 3, ex.tipo === 'cardio' ? '20 min' : ex.tipo === 'tempo' ? '30 s' : String(faixaDe(null).max), ex.tipo === 'cardio' ? { min: 20 } : ex.tipo === 'tempo' ? { seg: 30 } : {})); const r = diaGarantido(d); if (!r.treinoId) r.treinoId = '_livre'; salvar(); fecharFolha(); render(); aviso('Adicionado ao treino de hoje'); }),
+    'dia-rm': () => { const its = itensDiaEditaveis(d); const i = its.find(x => x.uid === el.dataset.item); if (!i) return; const r = diaGarantido(d); if (r.ex[i.exId] && registroTemDados(r.ex[i.exId]) && !confirm('Esse exercício já tem séries registradas hoje. Excluir mesmo assim?')) { fecharSwipes(); return; } r.itens = its.filter(x => x.uid !== i.uid); if (!r.itens.some(x => x.exId === i.exId)) delete r.ex[i.exId]; salvar(); fecharFolha(); render(); aviso('Removido só de hoje'); },
+    'dia-trocar': () => { const u = el.dataset.item; fecharFolha(); abrirSeletor(id => { const i = itensDiaEditaveis(d).find(x => x.uid === u); if (!i) return; const r = diaGarantido(d); if (r.ex[i.exId] && !registroTemDados(r.ex[i.exId])) delete r.ex[i.exId]; i.exId = id; i.carga = null; i.aquec = ''; i.obs = ''; salvar(); fecharFolha(); render(); aviso('Trocado só hoje'); }); },
+    'dia-restaurar': () => { const r = diaGarantido(d); r.itens = null; salvar(); render(); },
     'sel-grupo': () => { seletorGrupo = el.dataset.g; listaSeletor(); },
     'sel-ex': () => seletorCallback && seletorCallback(el.dataset.ex),
-    't-dia': () => { const t = treino(el.dataset.t), w = Number(el.dataset.w); if (t.dias.includes(w)) t.dias = t.dias.filter(x => x !== w); else { E.treinos.forEach(o => o.dias = o.dias.filter(x => x !== w)); t.dias.push(w); t.dias.sort(); } salvar(); render(); },
     'mover': () => { const t = treino(el.dataset.t), k = Number(el.dataset.k), j = k + Number(el.dataset.dir); if (j < 0 || j >= t.itens.length) return; [t.itens[k], t.itens[j]] = [t.itens[j], t.itens[k]]; salvar(); render(); },
     'editar-item': () => folhaItem(el.dataset.t, el.dataset.item),
     'salvar-item': () => {
@@ -510,15 +555,15 @@ document.addEventListener('click', e => {
     'rm-item': () => { const t = treino(el.dataset.t); if (!confirm('Remover este exercício do treino?')) return; t.itens = t.itens.filter(x => x.uid !== el.dataset.item); salvar(); fecharFolha(); render(); },
     'trocar-ex-item': () => { const tId = el.dataset.t, u = el.dataset.item; abrirSeletor(id => { const i = treino(tId).itens.find(x => x.uid === u); i.exId = id; salvar(); fecharFolha(); render(); }); },
     'add-ex-treino': () => { const tId = el.dataset.t; abrirSeletor(id => { const ex = exPorId(id); const n = it(id, ex.tipo === 'cardio' ? 1 : 3, ex.tipo === 'cardio' ? '20 min' : ex.tipo === 'tempo' ? '30 s' : String(faixaDe(null).max), ex.tipo === 'cardio' ? { min: 20 } : ex.tipo === 'tempo' ? { seg: 30 } : {}); treino(tId).itens.push(n); salvar(); fecharFolha(); render(); folhaItem(tId, n.uid); }); },
-    'novo-treino': () => { const usadas = E.treinos.map(t => t.id); const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').find(x => !usadas.includes(x)); E.treinos.push({ id: L, titulo: 'Novo treino', dias: [], itens: [] }); salvar(); location.hash = `#/ficha/${L}`; },
-    'apagar-treino': () => { if (!confirm(`Apagar o treino ${el.dataset.t}? O histórico já registrado continua.`)) return; E.treinos = E.treinos.filter(t => t.id !== el.dataset.t); salvar(); location.hash = '#/ficha'; },
+    'novo-treino': () => { const usadas = E.treinos.map(t => t.id); const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').find(x => !usadas.includes(x)); E.treinos.push({ id: L, titulo: 'Novo treino', itens: [] }); salvar(); location.hash = `#/ficha/${L}`; },
+    'apagar-treino': () => { if (!confirm(`Apagar o treino ${el.dataset.t}? O histórico já registrado continua.`)) return; E.treinos = E.treinos.filter(t => t.id !== el.dataset.t); for (let w = 0; w < 7; w++) if (E.semana[w] === el.dataset.t) E.semana[w] = null; salvar(); location.hash = '#/ficha'; },
     'objetivo': () => { E.perfil.objetivo = el.dataset.o; salvar(); render(); },
     'bib-grupo': () => { bibGrupo = el.dataset.g; TELAS.biblioteca.lista(); },
     'ver-ex': () => folhaVerEx(el.dataset.ex),
     'novo-ex': () => folhaNovoEx(),
     'salvar-novo-ex': () => { const nome = $('#n-nome').value.trim(); if (!nome) return; E.exCustom.push({ id: 'meu-' + uid(), nome, grupo: $('#n-grupo').value, equip: $('#n-equip').value, tipo: $('#n-tipo').value, img: [] }); salvar(); fecharFolha(); aviso('Exercício criado'); render(); },
     'apagar-custom': () => { E.exCustom = E.exCustom.filter(x => x.id !== el.dataset.ex); salvar(); fecharFolha(); render(); },
-    'ficha-vazia': () => { if (!confirm('Trocar a ficha atual por uma ficha em branco (só o Treino A, sem exercícios)? O histórico registrado continua.')) return; E.treinos = [{ id: 'A', titulo: 'Novo treino', dias: [], itens: [] }]; salvar(); location.hash = '#/ficha/A'; },
+    'ficha-vazia': () => { if (!confirm('Trocar a ficha atual por uma ficha em branco (só o Treino A, sem exercícios)? O histórico registrado continua.')) return; E.treinos = [{ id: 'A', titulo: 'Novo treino', itens: [] }]; E.semana = { 0: null, 1: null, 2: null, 3: null, 4: null, 5: null, 6: null }; salvar(); location.hash = '#/ficha/A'; },
     'exportar': () => exportar(),
     'importar': () => $('#arq-import').click(),
     'zerar': () => { if (confirm('Apagar todos os treinos e voltar à ficha inicial? Isso não pode ser desfeito.')) { E = estadoNovo(); E.inicio = hojeIso(); salvar(); location.hash = '#/hoje'; render(); } },

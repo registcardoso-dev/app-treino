@@ -104,3 +104,12 @@ table.hist th{color:var(--sub);font-weight:600;font-size:12px}
 .status.ok{background:#12351f;color:var(--verde)} .status.inv{background:#10283a;color:var(--azul)} .status.nao{background:#3a1717;color:#ffb3b3} .status.desc{background:var(--card2);color:var(--sub)}
 .ordem{display:flex;flex-direction:column;gap:2px}
 .ordem button{width:30px;height:22px;padding:0;font-size:12px;border-radius:6px}
+
+/* arrastar para o lado */
+.sw{position:relative;overflow:hidden}
+.sw+.sw,.sw+.ex,.ex+.sw{border-top:1px solid var(--linha)}
+.sw .ex{border-top:0}
+.sw-acoes{position:absolute;top:0;bottom:0;right:0;display:flex;width:168px}
+.sw-acoes button{flex:1;border:0;font-weight:700;color:#fff;background:#2f3a52}
+.sw-acoes button.rm{background:#c33}
+.sw-frente{position:relative;background:var(--card);transition:transform .22s ease;touch-action:pan-y;z-index:1}
